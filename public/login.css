@@ -1,0 +1,278 @@
+:root {
+    color-scheme: dark;
+    --navy: #0a1235;
+    --text: #f5f6ff;
+    --muted: #b1bcdc;
+    --accent: #3854f5;
+    --focus: #9daaff;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 28px 16px;
+    position: relative;
+    isolation: isolate;
+    background: var(--navy);
+    color: var(--text);
+}
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 50% 48%, #25357b66, transparent 50%),
+        radial-gradient(ellipse at 94% 98%, #20348588, transparent 44%),
+        radial-gradient(ellipse at 0% 100%, #1f318c88, transparent 43%);
+}
+
+.facets {
+    position: absolute;
+    bottom: -13vw;
+    width: clamp(290px, 46vw, 900px);
+    aspect-ratio: 1.1;
+}
+
+.facets--left {
+    left: -9vw;
+    transform: rotate(-14deg);
+}
+
+.facets--right {
+    right: -10vw;
+    bottom: -9vw;
+    transform: scaleX(-1) rotate(-23deg);
+}
+
+.facets span {
+    position: absolute;
+    inset: 0;
+}
+
+.facets span:nth-child(1) {
+    clip-path: polygon(0 69%, 40% 0, 60% 64%);
+    background: linear-gradient(141deg, #182d72 4%, #102350 36%, #0a1235 73%);
+}
+
+.facets span:nth-child(2) {
+    clip-path: polygon(40% 0, 83% 44%, 60% 64%);
+    background: linear-gradient(137deg, #6179ff 12%, #273d99 38%, #14265e 61%, #0a1235 83%);
+}
+
+.facets span:nth-child(3) {
+    clip-path: polygon(60% 64%, 83% 44%, 100% 99%, 8% 100%);
+    background: linear-gradient(149deg, #2a43a7, #182d73 52%, #0a1235 81%);
+}
+
+.login-card {
+    width: min(100%, 450px);
+    border: 1px solid #8293ea3d;
+    border-radius: 26px;
+    overflow: hidden;
+    background: linear-gradient(158deg, #18244d, #0d1739 80%);
+    box-shadow: 0 26px 78px #03071d9e, 0 1px 0 #a4adff12 inset;
+}
+
+.card-header {
+    display: grid;
+    place-items: center;
+    padding: 35px 24px;
+    border-bottom: 1px solid #8293ea28;
+    background: var(--navy);
+}
+
+.wordmark {
+    display: block;
+    width: min(100%, 232px);
+    height: auto;
+}
+
+.card-content {
+    padding: 30px 38px 38px;
+}
+
+.intro {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.intro h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 4vw, 1.75rem);
+    line-height: 1.2;
+    font-weight: 720;
+    letter-spacing: -.035em;
+}
+
+.intro p {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: .9375rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.field {
+    margin-bottom: 20px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 8px;
+    color: #e1e7ff;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.field input {
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 14px;
+    border: 1px solid #43517b;
+    border-radius: 12px;
+    background: #0a1434;
+    color: var(--text);
+    font: inherit;
+}
+
+.field input::placeholder {
+    color: #9ba8d0;
+    opacity: 1;
+}
+
+.field input:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.password-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-field:has(.password-toggle:not([hidden])) input {
+    padding-right: 54px;
+}
+
+.password-toggle {
+    position: absolute;
+    inset-inline-end: 4px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.password-toggle:not([hidden]) {
+    display: grid;
+    place-items: center;
+}
+
+.password-toggle:hover,
+.password-toggle[aria-pressed="true"] {
+    background: #283765;
+    color: #fff;
+}
+
+.eye {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid currentColor;
+    border-radius: 75% 20%;
+    transform: rotate(45deg);
+}
+
+.eye::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+
+.password-toggle[aria-pressed="true"] .eye::after {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: rotate(90deg);
+}
+
+.primary-button {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 8px;
+    padding: 12px 16px;
+    border: 1px solid #a3b0ff50;
+    border-radius: 12px;
+    background: linear-gradient(108deg, var(--accent), #293fdb);
+    box-shadow: 0 10px 25px #304af23d;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primary-button:hover {
+    background: linear-gradient(108deg, #4963ff, #324cf0);
+}
+
+button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+}
+
+.field input[aria-invalid="true"] {
+    border-color: #ff9aa9;
+}
+
+.field-error {
+    margin: 8px 0 0;
+    color: #ffb4bf;
+    font-size: .875rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+    .login-card {
+        border-radius: 22px;
+    }
+
+    .card-header {
+        padding: 28px 24px;
+    }
+
+    .wordmark {
+        width: min(100%, 205px);
+    }
+
+    .card-content {
+        padding: 26px 22px 30px;
+    }
+
+    .facets {
+        opacity: .7;
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/opt/homebrew/Cellar/php@8.4/8.4.28/bin/php",
+            "args": [
+                "/Users/jalolbeknurullayev/lidpro-backend/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}
