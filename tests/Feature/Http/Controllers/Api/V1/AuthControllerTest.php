@@ -16,13 +16,19 @@ class AuthControllerTest extends TestCase
         $this->freezeTime();
         $user = User::factory()->create();
 
+        $profile = [
+            ...$user->only('id', 'name', 'username', 'email'),
+            'role' => null,
+            'client_id' => null,
+        ];
+
         $response = $this->postJson(route('api.v1.auth.login'), [
-            'email' => $user->email,
+            'username' => ' '.strtoupper($user->username).' ',
             'password' => 'password',
         ])->assertOk()
             ->assertJsonPath('data.token_type', 'Bearer')
             ->assertJsonPath('data.expires_at', now()->addWeek()->toIso8601String())
-            ->assertJsonPath('data.user', $user->only('id', 'name', 'email'));
+            ->assertJsonPath('data.user', $profile);
 
         $token = $response->json('data.token');
         $storedToken = $user->tokens()->sole();
@@ -31,7 +37,7 @@ class AuthControllerTest extends TestCase
         Auth::forgetGuards();
         $this->getJson(route('api.v1.auth.me'), ['Authorization' => 'Bearer '.$token])
             ->assertOk()
-            ->assertExactJson(['data' => $user->only('id', 'name', 'email')]);
+            ->assertExactJson(['data' => $profile]);
     }
 
     public function test_invalid_credentials_return_422_without_issuing_a_token(): void
@@ -39,19 +45,30 @@ class AuthControllerTest extends TestCase
         $user = User::factory()->create();
 
         $this->postJson(route('api.v1.auth.login'), [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'incorrect',
         ])->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'Email manzili yoki parol noto‘g‘ri.');
+            ->assertJsonPath('errors.username.0', 'Login yoki parol noto‘g‘ri.');
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
-    public function test_invalid_email_and_missing_password_return_field_errors(): void
+    public function test_invalid_username_and_missing_password_return_field_errors(): void
     {
-        $this->postJson(route('api.v1.auth.login'), ['email' => 'incorrect'])
+        $this->postJson(route('api.v1.auth.login'), ['username' => 'invalid@email'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email', 'password']);
+            ->assertJsonValidationErrors(['username', 'password']);
+    }
+
+    public function test_an_email_without_a_username_cannot_sign_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->postJson(route('api.v1.auth.login'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('username');
     }
 
     public function test_protected_endpoints_require_a_token(): void
@@ -90,7 +107,7 @@ class AuthControllerTest extends TestCase
     public function test_repeated_login_attempts_are_throttled(): void
     {
         $this->freezeTime();
-        $credentials = ['email' => 'test@example.com', 'password' => 'incorrect'];
+        $credentials = ['username' => 'another-user', 'password' => 'incorrect'];
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->postJson(route('api.v1.auth.login'), $credentials)->assertUnprocessable();

@@ -15,7 +15,7 @@ class SessionControllerTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('LidPro CRM')
-            ->assertSee('name="email"', false)
+            ->assertSee('name="username"', false)
             ->assertSee('name="password"', false);
     }
 
@@ -24,7 +24,7 @@ class SessionControllerTest extends TestCase
         $user = User::factory()->create();
 
         $this->post(route('login.store'), [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'password',
         ])->assertRedirectToRoute('home');
 
@@ -32,16 +32,16 @@ class SessionControllerTest extends TestCase
         $this->get(route('home'))->assertOk()->assertSee('Tizimga muvaffaqiyatli kirdingiz');
     }
 
-    public function test_invalid_credentials_keep_the_email_and_leave_the_user_signed_out(): void
+    public function test_invalid_credentials_keep_the_username_and_leave_the_user_signed_out(): void
     {
         $user = User::factory()->create();
 
         $this->from(route('login'))->post(route('login.store'), [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'incorrect password',
         ])->assertRedirectToRoute('login')
-            ->assertSessionHasErrors(['email' => 'Email manzili yoki parol noto‘g‘ri.'])
-            ->assertSessionHasInput('email', $user->email)
+            ->assertSessionHasErrors(['username' => 'Login yoki parol noto‘g‘ri.'])
+            ->assertSessionHasInput('username', $user->username)
             ->assertSessionMissing('_old_input.password');
 
         $this->assertGuest();
@@ -52,19 +52,19 @@ class SessionControllerTest extends TestCase
         $this->from(route('login'))->post(route('login.store'), [])
             ->assertRedirectToRoute('login')
             ->assertSessionHasErrors([
-                'email' => 'Email manzilingizni kiriting.',
+                'username' => 'Loginni kiriting.',
                 'password' => 'Parolingizni kiriting.',
             ]);
     }
 
-    public function test_login_attempts_are_limited_for_the_same_email(): void
+    public function test_login_attempts_are_limited_for_the_same_username(): void
     {
         $this->freezeTime();
 
-        $credentials = ['email' => 'test@example.com', 'password' => 'incorrect password'];
+        $credentials = ['username' => 'another-user', 'password' => 'incorrect password'];
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->post(route('login.store'), $credentials)->assertSessionHasErrors('email');
+            $this->post(route('login.store'), $credentials)->assertSessionHasErrors('username');
         }
 
         $this->post(route('login.store'), $credentials)->assertTooManyRequests();

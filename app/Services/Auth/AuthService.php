@@ -14,16 +14,18 @@ class AuthService implements AuthContract
     {
         $guard = Auth::guard('web');
 
-        if (! $guard->once($credentials)) {
+        if (! $guard->once(['login' => $credentials['username'], 'password' => $credentials['password'], 'is_active' => true])) {
             throw ValidationException::withMessages([
-                'email' => 'Email manzili yoki parol noto‘g‘ri.',
+                'username' => 'Login yoki parol noto‘g‘ri.',
             ]);
         }
 
         /** @var User $user */
         $user = $guard->user();
 
-        return $user->createToken('lidpro-crm', expiresAt: now()->addWeek());
+        $role = $user->role_slug;
+
+        return $user->createToken('lidpro-crm', $role === null ? [] : [$role->value], expiresAt: now()->addWeek());
     }
 
     public function logout(PersonalAccessToken $token): void

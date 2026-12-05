@@ -22,7 +22,7 @@
             @auth
                 <div class="intro">
                     <h1 id="page-title">Tizimga muvaffaqiyatli kirdingiz</h1>
-                    <p>{{ auth()->user()->email }}</p>
+                    <p>{{ auth()->user()->username }}</p>
                 </div>
 
                 <form action="{{ route('logout') }}" method="post">
@@ -32,19 +32,19 @@
             @else
                 <div class="intro">
                     <h1 id="page-title">Tizimga kirish</h1>
-                    <p>Email manzilingiz va parolingizni kiriting.</p>
+                    <p>Login va parolingizni kiriting.</p>
                 </div>
 
                 <form action="{{ route('login.store') }}" method="post">
                     @csrf
                     <div class="field">
-                        <label for="email">Email manzili</label>
-                        <input id="email" name="email" type="email" autocomplete="username"
-                            placeholder="email@namuna.uz" maxlength="255" required
-                            value="{{ is_string(old('email')) ? old('email') : '' }}"
-                            @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
-                        @error('email')
-                            <p class="field-error" id="email-error" role="alert">{{ $message }}</p>
+                        <label for="username">Login</label>
+                        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
+                            placeholder="Loginingizni kiriting" maxlength="64" required
+                            value="{{ is_string(old('username')) ? old('username') : '' }}"
+                            @error('username') aria-invalid="true" aria-describedby="username-error" @enderror>
+                        @error('username')
+                            <p class="field-error" id="username-error" role="alert">{{ $message }}</p>
                         @enderror
                     </div>
 

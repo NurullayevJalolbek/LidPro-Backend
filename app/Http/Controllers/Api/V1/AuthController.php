@@ -42,7 +42,7 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        abort_unless($request->user()->currentAccessToken() instanceof PersonalAccessToken, 401);
+        abort_unless($request->user()->is_active && $request->user()->currentAccessToken() instanceof PersonalAccessToken, 401);
 
         return UserResource::make($request->user())->response()->header('Cache-Control', 'no-store');
     }

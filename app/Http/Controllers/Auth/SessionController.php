@@ -13,9 +13,9 @@ class SessionController extends Controller
 {
     public function store(LoginRequest $request): RedirectResponse
     {
-        if (! Auth::attempt($request->validated())) {
+        if (! Auth::attempt(['login' => $request->validated('username'), 'password' => $request->validated('password'), 'is_active' => true])) {
             throw ValidationException::withMessages([
-                'email' => 'Email manzili yoki parol noto‘g‘ri.',
+                'username' => 'Login yoki parol noto‘g‘ri.',
             ]);
         }
 

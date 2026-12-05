@@ -4,6 +4,12 @@ namespace App\Providers;
 
 use App\Services\Auth\AuthContract;
 use App\Services\Auth\AuthService;
+use App\Services\Crm\BranchContract;
+use App\Services\Crm\BranchService;
+use App\Services\Crm\CenterAccessContract;
+use App\Services\Crm\CenterAccessService;
+use App\Services\Crm\CenterContract;
+use App\Services\Crm\CenterService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,13 +21,16 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AuthContract::class, AuthService::class);
+        $this->app->bind(CenterAccessContract::class, CenterAccessService::class);
+        $this->app->bind(BranchContract::class, BranchService::class);
+        $this->app->bind(CenterContract::class, CenterService::class);
     }
 
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request): array {
-            $email = $request->input('email');
-            $account = is_string($email) ? Str::lower(Str::substr(trim($email), 0, 255)) : '';
+            $username = $request->input('login', $request->input('username'));
+            $account = is_string($username) ? Str::lower(Str::substr(trim($username), 0, 64)) : '';
 
             return [
                 Limit::perMinute(30)->by('ip:'.$request->ip()),

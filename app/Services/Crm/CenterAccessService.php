@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Services\Crm;
+
+use App\Enums\CenterPermission;
+use App\Enums\RoleType;
+use App\Models\BranchUser;
+use App\Models\CenterUser;
+use App\Models\EducationCenter;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+class CenterAccessService implements CenterAccessContract
+{
+    public function directory(EducationCenter $center): array
+    {
+        return [
+            'owner' => $center->owner,
+            'members' => $center->members()->where('users.id', '!=', $center->owner_user_id)
+                ->with(['roles', 'permissions', 'branchAssignments' => fn ($query) => $query->where('center_id', $center->id)])
+                ->orderBy('users.name')->orderBy('users.id')->get(),
+            'roles' => Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->with('permissions')->orderBy('name')->get(),
+            'branches' => $center->branches()->orderBy('name')->get(),
+            'permissions' => array_values(array_map(fn (CenterPermission $permission) => $permission->value, array_filter(
+                CenterPermission::cases(),
+                fn (CenterPermission $permission): bool => $permission->isDelegable(),
+            ))),
+        ];
+    }
+
+    public function createMember(EducationCenter $center, array $input): User
+    {
+        try {
+            return DB::transaction(function () use ($center, $input): User {
+                $user = User::query()->create([
+                    ...Arr::only($input, ['login', 'name', 'phone', 'password']),
+                    'email' => Str::uuid().'@users.lidpro.invalid',
+                ])->refresh();
+
+                return $this->assign($center, $user, $input);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['login' => 'Bu login band.']);
+        }
+    }
+
+    public function attachMember(EducationCenter $center, array $input): User
+    {
+        return DB::transaction(function () use ($center, $input): User {
+            $user = User::query()->where('login', $input['login'])->lockForUpdate()->firstOrFail();
+
+            return $this->assign($center, $user, $input);
+        });
+    }
+
+    public function updateMember(EducationCenter $center, int $id, array $input): User
+    {
+        return DB::transaction(function () use ($center, $id, $input): User {
+            $center->members()->whereKey($id)->firstOrFail();
+            $user = User::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+
+            return $this->assign($center, $user, $input);
+        });
+    }
+
+    public function saveRole(EducationCenter $center, array $input, ?Role $role = null): Role
+    {
+        try {
+            $saved = DB::transaction(function () use ($center, $input, $role): Role {
+                if ($role === null) {
+                    $role = Role::query()->create(['center_id' => $center->id, 'guard_name' => 'web', 'name' => $input['name']]);
+                } else {
+                    $role->name = $input['name'];
+                    $role->save();
+                }
+
+                $role->syncPermissions($input['permissions']);
+
+                return $role->load('permissions');
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['name' => 'Bu nomdagi rol mavjud.']);
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $saved;
+    }
+
+    private function assign(EducationCenter $center, User $user, array $input): User
+    {
+        abort_if($center->isOwnedBy($user) || $user->role_slug === RoleType::SuperAdmin, 403);
+
+        CenterUser::query()->firstOrCreate(['center_id' => $center->id, 'user_id' => $user->id]);
+
+        /** @var Collection<int, Role> $roles */
+        $roles = Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->whereKey($input['role_ids'])->get();
+        abort_if($roles->count() !== count($input['role_ids']), 422, 'Rollardan biri bu markazga tegishli emas.');
+        $user->syncRoles($roles);
+        $user->syncPermissions($input['permissions']);
+
+        $assignments = BranchUser::query()->where('center_id', $center->id)->where('user_id', $user->id);
+        (clone $assignments)->whereNotIn('branch_id', $input['branch_ids'])->delete();
+
+        foreach ($input['branch_ids'] as $branch) {
+            BranchUser::query()->firstOrCreate(['center_id' => $center->id, 'user_id' => $user->id, 'branch_id' => $branch]);
+        }
+
+        return $user->setRelation('branchAssignments', $assignments->get())->load('roles', 'permissions');
+    }
+}
