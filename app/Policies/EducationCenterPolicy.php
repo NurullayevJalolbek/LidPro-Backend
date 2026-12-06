@@ -11,7 +11,7 @@ class EducationCenterPolicy
     public function enter(User $user, EducationCenter $center): bool
     {
         return $user->is_active && ($center->isOwnedBy($user)
-            || ($center->is_active && $center->members()->whereKey($user->getKey())->exists()));
+            || ($center->is_active && $center->members()->wherePivot('is_active', true)->whereKey($user->getKey())->exists()));
     }
 
     public function access(User $user, EducationCenter $center, CenterPermission $permission): bool

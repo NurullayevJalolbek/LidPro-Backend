@@ -9,12 +9,21 @@ class CenterMemberResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $staff = $this->relationLoaded('staffProfiles') ? $this->staffProfiles->first() : null;
+        $center = $request->route('center');
+
         return [
             'id' => $this->id,
-            'name' => $this->name,
+            'name' => $staff?->name ?? $this->name,
             'login' => $this->login,
-            'phone' => $this->phone,
-            'is_active' => $this->is_active,
+            'phone' => $staff ? ($staff->phone ?: null) : $this->phone,
+            'is_active' => $this->is_active && ($staff?->is_active ?? (bool) ($this->pivot?->is_active ?? true)),
+            'position' => $staff?->position,
+            'hired_at' => $staff?->hired_at?->toDateString(),
+            'note' => $staff?->note,
+            'avatar' => $staff?->avatar,
+            'company_ids' => $staff?->companies->modelKeys() ?? [],
+            'can_manage_credentials' => $this->resource->canManageCredentialsFor($center),
             'role_ids' => $this->relationLoaded('roles') ? $this->roles->modelKeys() : [],
             'permissions' => $this->relationLoaded('permissions') ? $this->permissions->pluck('name')->all() : [],
             'branch_ids' => $this->relationLoaded('branchAssignments') ? $this->branchAssignments->pluck('branch_id')->all() : [],

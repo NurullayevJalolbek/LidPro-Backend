@@ -5,8 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['center_id', 'user_id', 'name', 'phone', 'position', 'hired_at', 'is_active', 'note'])]
+#[Fillable(['center_id', 'user_id', 'name', 'phone', 'position', 'hired_at', 'is_active', 'note', 'avatar'])]
 class Staff extends Model
 {
     protected $table = 'staff';
@@ -19,6 +20,11 @@ class Staff extends Model
     public function center(): BelongsTo
     {
         return $this->belongsTo(EducationCenter::class, 'center_id');
+    }
+
+    public function companies(): BelongsToMany
+    {
+        return $this->belongsToMany(Company::class, 'company_staff')->withPivot('center_id');
     }
 
     public function user(): BelongsTo

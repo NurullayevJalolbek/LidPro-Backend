@@ -27,9 +27,14 @@ class EducationCenter extends Model
         return $this->hasMany(Branch::class, 'center_id');
     }
 
+    public function companies(): HasMany
+    {
+        return $this->hasMany(Company::class, 'center_id');
+    }
+
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'center_users', 'center_id', 'user_id')->withTimestamps();
+        return $this->belongsToMany(User::class, 'center_users', 'center_id', 'user_id')->withPivot('is_active', 'manages_credentials')->withTimestamps();
     }
 
     public function isOwnedBy(User $user): bool
@@ -41,7 +46,7 @@ class EducationCenter extends Model
     {
         return $query->where(function (Builder $query) use ($user): void {
             $query->where('owner_user_id', $user->getKey())->orWhere(function (Builder $query) use ($user): void {
-                $query->where('is_active', true)->whereHas('members', fn (Builder $members) => $members->whereKey($user->getKey()));
+                $query->where('is_active', true)->whereHas('members', fn (Builder $members) => $members->whereKey($user->getKey())->where('center_users.is_active', true));
             });
         });
     }

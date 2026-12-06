@@ -122,7 +122,10 @@ return new class extends Migration
             static fn (CenterPermission $permission): array => [
                 'name' => $permission->value, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now(),
             ],
-            CenterPermission::cases(),
+            [
+                CenterPermission::ViewCenter, CenterPermission::EditCenter, CenterPermission::ViewBranches,
+                CenterPermission::CreateBranch, CenterPermission::EditBranch, CenterPermission::ManageAccess,
+            ],
         ));
 
         app('cache')

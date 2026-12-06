@@ -27,6 +27,7 @@ class AccessController extends Controller
         return response()->json(['data' => [
             'owner' => new CenterMemberResource($data['owner']),
             'members' => CenterMemberResource::collection($data['members']),
+            'companies' => $data['companies'],
             'roles' => CenterRoleResource::collection($data['roles']),
             'branches' => BranchResource::collection($data['branches']),
             'permissions' => $data['permissions'],

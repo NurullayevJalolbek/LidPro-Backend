@@ -7,6 +7,7 @@ use App\Enums\RoleType;
 use App\Models\BranchUser;
 use App\Models\CenterUser;
 use App\Models\EducationCenter;
+use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,9 +25,17 @@ class CenterAccessService implements CenterAccessContract
         return [
             'owner' => $center->owner,
             'members' => $center->members()->where('users.id', '!=', $center->owner_user_id)
-                ->with(['roles', 'permissions', 'branchAssignments' => fn ($query) => $query->where('center_id', $center->id)])
+                ->with([
+                    'roles', 'permissions',
+                    'branchAssignments' => fn ($query) => $query->where('center_id', $center->id),
+                    'staffProfiles' => fn ($query) => $query->where('center_id', $center->id)->with('companies:id'),
+                ])->withExists([
+                    'ownedCenters',
+                    'centerMemberships as other_center_memberships_exists' => fn ($query) => $query->where('center_id', '!=', $center->id),
+                ])
                 ->orderBy('users.name')->orderBy('users.id')->get(),
             'roles' => Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->with('permissions')->orderBy('name')->get(),
+            'companies' => $center->companies()->orderBy('name')->get(['id', 'name', 'is_active']),
             'branches' => $center->branches()->orderBy('name')->get(),
             'permissions' => array_values(array_map(fn (CenterPermission $permission) => $permission->value, array_filter(
                 CenterPermission::cases(),
@@ -44,7 +53,7 @@ class CenterAccessService implements CenterAccessContract
                     'email' => Str::uuid().'@users.lidpro.invalid',
                 ])->refresh();
 
-                return $this->assign($center, $user, $input);
+                return $this->assign($center, $user, $input, managesCredentials: true);
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['login' => 'Bu login band.']);
@@ -55,6 +64,9 @@ class CenterAccessService implements CenterAccessContract
     {
         return DB::transaction(function () use ($center, $input): User {
             $user = User::query()->where('login', $input['login'])->lockForUpdate()->firstOrFail();
+            if ($center->members()->whereKey($user->id)->exists()) {
+                throw ValidationException::withMessages(['login' => 'Bu xodim markazga allaqachon biriktirilgan.']);
+            }
 
             return $this->assign($center, $user, $input);
         });
@@ -62,12 +74,25 @@ class CenterAccessService implements CenterAccessContract
 
     public function updateMember(EducationCenter $center, int $id, array $input): User
     {
-        return DB::transaction(function () use ($center, $id, $input): User {
-            $center->members()->whereKey($id)->firstOrFail();
-            $user = User::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        try {
+            return DB::transaction(function () use ($center, $id, $input): User {
+                $center->members()->whereKey($id)->firstOrFail();
+                $user = User::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                $credentials = Arr::only($input, ['login', 'password']);
+                if ($credentials !== []) {
+                    abort_unless($user->canManageCredentialsFor($center), 403);
+                    $user->update($credentials);
+                    if (array_key_exists('password', $credentials)) {
+                        $user->tokens()->delete();
+                        DB::table('sessions')->where('user_id', $user->id)->delete();
+                    }
+                }
 
-            return $this->assign($center, $user, $input);
-        });
+                return $this->assign($center, $user, $input);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['login' => 'Bu login band.']);
+        }
     }
 
     public function saveRole(EducationCenter $center, array $input, ?Role $role = null): Role
@@ -94,11 +119,33 @@ class CenterAccessService implements CenterAccessContract
         return $saved;
     }
 
-    private function assign(EducationCenter $center, User $user, array $input): User
+    private function assign(EducationCenter $center, User $user, array $input, bool $managesCredentials = false): User
     {
         abort_if($center->isOwnedBy($user) || $user->role_slug === RoleType::SuperAdmin, 403);
 
-        CenterUser::query()->firstOrCreate(['center_id' => $center->id, 'user_id' => $user->id]);
+        $membership = CenterUser::query()->firstOrCreate(
+            ['center_id' => $center->id, 'user_id' => $user->id],
+            ['manages_credentials' => $managesCredentials],
+        );
+        if (array_key_exists('is_active', $input)) {
+            $membership->update(['is_active' => $input['is_active']]);
+        }
+
+        $staff = Staff::query()->firstOrNew(['center_id' => $center->id, 'user_id' => $user->id]);
+        if (! $staff->exists) {
+            $staff->fill([
+                'name' => $user->name, 'phone' => $user->phone ?? '', 'position' => 'Xodim',
+                'hired_at' => today(), 'is_active' => $membership->is_active ?? true,
+            ]);
+        }
+        $profile = Arr::only($input, ['name', 'phone', 'position', 'hired_at', 'note', 'avatar', 'is_active']);
+        if (array_key_exists('phone', $profile) && $profile['phone'] === null) {
+            $profile['phone'] = '';
+        }
+        $staff->fill($profile)->save();
+        if (array_key_exists('company_ids', $input)) {
+            $staff->companies()->syncWithPivotValues($input['company_ids'], ['center_id' => $center->id]);
+        }
 
         /** @var Collection<int, Role> $roles */
         $roles = Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->whereKey($input['role_ids'])->get();
@@ -113,6 +160,8 @@ class CenterAccessService implements CenterAccessContract
             BranchUser::query()->firstOrCreate(['center_id' => $center->id, 'user_id' => $user->id, 'branch_id' => $branch]);
         }
 
-        return $user->setRelation('branchAssignments', $assignments->get())->load('roles', 'permissions');
+        return $user->setRelation('branchAssignments', $assignments->get())
+            ->setRelation('staffProfiles', new Collection([$staff->load('companies:id')]))
+            ->load('roles', 'permissions');
     }
 }

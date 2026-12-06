@@ -36,6 +36,31 @@ class User extends Authenticatable
         return $this->belongsTo(Client::class);
     }
 
+    public function staffProfiles(): HasMany
+    {
+        return $this->hasMany(Staff::class);
+    }
+
+    public function centerMemberships(): HasMany
+    {
+        return $this->hasMany(CenterUser::class);
+    }
+
+    public function ownedCenters(): HasMany
+    {
+        return $this->hasMany(EducationCenter::class, 'owner_user_id');
+    }
+
+    public function canManageCredentialsFor(EducationCenter $center): bool
+    {
+        $managed = $this->pivot?->manages_credentials
+            ?? $this->centerMemberships()->where('center_id', $center->id)->where('manages_credentials', true)->exists();
+
+        return $managed && $this->role_slug === null
+            && ! ($this->owned_centers_exists ?? $this->ownedCenters()->exists())
+            && ! ($this->other_center_memberships_exists ?? $this->centerMemberships()->where('center_id', '!=', $center->id)->exists());
+    }
+
     public function branchAssignments(): HasMany
     {
         return $this->hasMany(BranchUser::class);

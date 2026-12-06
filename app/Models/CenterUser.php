@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['center_id', 'user_id'])]
+#[Fillable(['center_id', 'user_id', 'is_active', 'manages_credentials'])]
 class CenterUser extends Model
 {
     public function center(): BelongsTo
