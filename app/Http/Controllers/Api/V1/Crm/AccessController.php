@@ -49,6 +49,15 @@ class AccessController extends Controller
         return new CenterMemberResource($this->access->updateMember($request->route('center'), (int) $request->route('member'), $request->validated()));
     }
 
+    public function deleteRole(Request $request): JsonResponse
+    {
+        $center = $request->route('center');
+        Gate::authorize('access', [$center, CenterPermission::ManageAccess]);
+        $this->access->deleteRole($center, (int) $request->route('role'));
+
+        return response()->json(['data' => null]);
+    }
+
     public function saveRole(SaveCenterRoleRequest $request): CenterRoleResource
     {
         return new CenterRoleResource($this->access->saveRole($request->route('center'), $request->validated(), $request->role()));

@@ -16,5 +16,7 @@ interface CenterAccessContract
 
     public function updateMember(EducationCenter $center, int $id, array $input): User;
 
+    public function deleteRole(EducationCenter $center, int $id): void;
+
     public function saveRole(EducationCenter $center, array $input, ?Role $role = null): Role;
 }

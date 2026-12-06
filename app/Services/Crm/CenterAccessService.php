@@ -95,6 +95,20 @@ class CenterAccessService implements CenterAccessContract
         }
     }
 
+    public function deleteRole(EducationCenter $center, int $id): void
+    {
+        DB::transaction(function () use ($center, $id): void {
+            $role = Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->lockForUpdate()->findOrFail($id);
+            if ($role->users()->exists()) {
+                throw ValidationException::withMessages(['role' => 'Rol biriktirilgan. Avval uni xodimlardan olib tashlang.']);
+            }
+
+            $role->delete();
+        });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
     public function saveRole(EducationCenter $center, array $input, ?Role $role = null): Role
     {
         try {
@@ -148,7 +162,7 @@ class CenterAccessService implements CenterAccessContract
         }
 
         /** @var Collection<int, Role> $roles */
-        $roles = Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->whereKey($input['role_ids'])->get();
+        $roles = Role::query()->where('center_id', $center->id)->where('guard_name', 'web')->whereKey($input['role_ids'])->orderBy('id')->sharedLock()->get();
         abort_if($roles->count() !== count($input['role_ids']), 422, 'Rollardan biri bu markazga tegishli emas.');
         $user->syncRoles($roles);
         $user->syncPermissions($input['permissions']);

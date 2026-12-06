@@ -81,6 +81,33 @@ class EmployeeManagementTest extends TestCase
             ->assertOk();
     }
 
+    public function test_new_employee_can_be_assigned_to_multiple_companies_in_the_same_center(): void
+    {
+        $owner = User::factory()->create();
+        $center = $this->center($owner);
+        $other = $this->center($owner);
+        $first = $center->companies()->create(['name' => 'First company']);
+        $second = $center->companies()->create(['name' => 'Second company']);
+        $foreign = $other->companies()->create(['name' => 'Foreign company']);
+        $path = $this->path($center, '/users');
+        $this->login($owner);
+
+        $employee = [
+            ...$this->grants(), 'name' => 'Test Employee', 'login' => 'test-employee', 'password' => 'fixture-password',
+        ];
+        $this->postJson($path, [...$employee, 'company_ids' => [$first->id, $foreign->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors('company_ids.1');
+
+        $id = $this->postJson($path, [...$employee, 'company_ids' => [$first->id, $second->id]])
+            ->assertCreated()->assertJsonCount(2, 'data.company_ids')->json('data.id');
+        $directory = $this->getJson($this->path($center, '/access'))->assertOk()
+            ->assertJsonCount(2, 'data.companies')->json('data.members.0.company_ids');
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], $directory);
+
+        $this->putJson($path.'/'.$id, [...$this->grants(), 'company_ids' => [$second->id]])
+            ->assertOk()->assertJsonPath('data.company_ids', [$second->id]);
+    }
+
     private function grants(): array
     {
         return ['role_ids' => [], 'branch_ids' => [], 'permissions' => []];

@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         DB::transaction(function (): void {
+            $this->call(RegionSeeder::class);
+
             $client = Client::query()->firstOrCreate(['slug' => 'default'], ['name' => 'LidPro mijozi']);
 
             $this->seedUser([
