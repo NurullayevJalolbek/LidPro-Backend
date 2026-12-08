@@ -38,10 +38,11 @@ class DatabaseSeeder extends Seeder
                 'client_id' => $client->id,
             ], 'lidpro.seeder.admin_password', 'LIDPRO_ADMIN_PASSWORD');
 
-            EducationCenter::query()->firstOrCreate(
+            $center = EducationCenter::query()->firstOrCreate(
                 ['owner_user_id' => $owner->getKey()],
                 ['name' => $client->name],
             );
+            app(DefaultPositionSeeder::class)->forCenter($center);
         });
     }
 

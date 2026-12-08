@@ -27,6 +27,11 @@ class EducationCenter extends Model
         return $this->hasMany(Branch::class, 'center_id');
     }
 
+    public function positions(): HasMany
+    {
+        return $this->hasMany(Position::class, 'center_id');
+    }
+
     public function companies(): HasMany
     {
         return $this->hasMany(Company::class, 'center_id');

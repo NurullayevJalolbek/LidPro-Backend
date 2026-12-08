@@ -6,6 +6,7 @@ use App\Enums\CenterPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\UpdateCenterRequest;
 use App\Http\Resources\Crm\CenterResource;
+use App\Http\Resources\Crm\SettingsCountsResource;
 use App\Services\Crm\CenterContract;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,11 @@ class CenterController extends Controller
         Gate::authorize('access', [$center, CenterPermission::ViewCenter]);
 
         return new CenterResource($center);
+    }
+
+    public function settingsCounts(Request $request): SettingsCountsResource
+    {
+        return new SettingsCountsResource($this->centers->settingsCounts($request->route('center'), $request->user()));
     }
 
     public function update(UpdateCenterRequest $request): CenterResource

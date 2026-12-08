@@ -27,6 +27,7 @@ class AccessController extends Controller
         return response()->json(['data' => [
             'owner' => new CenterMemberResource($data['owner']),
             'members' => CenterMemberResource::collection($data['members']),
+            'positions' => $data['positions'],
             'companies' => $data['companies'],
             'roles' => CenterRoleResource::collection($data['roles']),
             'branches' => BranchResource::collection($data['branches']),
@@ -47,6 +48,15 @@ class AccessController extends Controller
     public function update(SaveMemberRequest $request): CenterMemberResource
     {
         return new CenterMemberResource($this->access->updateMember($request->route('center'), (int) $request->route('member'), $request->validated()));
+    }
+
+    public function deleteMember(Request $request): JsonResponse
+    {
+        $center = $request->route('center');
+        Gate::authorize('access', [$center, CenterPermission::ManageAccess]);
+        $this->access->deleteMember($center, (int) $request->route('member'));
+
+        return response()->json(['data' => null]);
     }
 
     public function deleteRole(Request $request): JsonResponse

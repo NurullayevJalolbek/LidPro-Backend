@@ -12,6 +12,10 @@ use App\Services\Crm\CenterContract;
 use App\Services\Crm\CenterService;
 use App\Services\Crm\CompanyContract;
 use App\Services\Crm\CompanyService;
+use App\Services\Crm\PositionContract;
+use App\Services\Crm\PositionService;
+use App\Services\Students\StudentContract;
+use App\Services\Students\StudentService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -22,10 +26,12 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(StudentContract::class, StudentService::class);
         $this->app->bind(AuthContract::class, AuthService::class);
         $this->app->bind(CompanyContract::class, CompanyService::class);
         $this->app->bind(CenterAccessContract::class, CenterAccessService::class);
         $this->app->bind(BranchContract::class, BranchService::class);
+        $this->app->bind(PositionContract::class, PositionService::class);
         $this->app->bind(CenterContract::class, CenterService::class);
     }
 

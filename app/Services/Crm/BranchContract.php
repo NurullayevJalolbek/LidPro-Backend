@@ -11,6 +11,8 @@ interface BranchContract
 {
     public function visible(EducationCenter $center, User $user): Collection;
 
+    public function companyOptions(EducationCenter $center): Collection;
+
     public function create(EducationCenter $center, array $attributes): Branch;
 
     public function update(Branch $branch, array $attributes): Branch;

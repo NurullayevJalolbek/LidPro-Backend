@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Crm;
 use App\Enums\CenterPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Crm\SaveBranchRequest;
+use App\Http\Resources\Crm\BranchCompanyOptionResource;
 use App\Http\Resources\Crm\BranchResource;
 use App\Services\Crm\BranchContract;
 use Illuminate\Http\Request;
@@ -21,6 +22,14 @@ class BranchController extends Controller
         Gate::authorize('access', [$center, CenterPermission::ViewBranches]);
 
         return BranchResource::collection($this->branches->visible($center, $request->user()));
+    }
+
+    public function companyOptions(Request $request): AnonymousResourceCollection
+    {
+        $center = $request->route('center');
+        Gate::authorize('access', [$center, CenterPermission::EditBranch]);
+
+        return BranchCompanyOptionResource::collection($this->branches->companyOptions($center));
     }
 
     public function store(SaveBranchRequest $request): BranchResource

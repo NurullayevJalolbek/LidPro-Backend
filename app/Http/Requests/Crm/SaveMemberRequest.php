@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Crm;
 
+use App\Rules\CrmImage;
+use App\Scopes\AssignableCenterRole;
 use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -22,7 +24,7 @@ class SaveMemberRequest extends ManageAccessRequest
         $center = $this->route('center')->id;
         $rules = [
             'role_ids' => ['present', 'array', 'max:50'],
-            'role_ids.*' => ['required', 'integer', 'distinct', Rule::exists('roles', 'id')->where('center_id', $center)->where('guard_name', 'web')],
+            'role_ids.*' => ['required', 'integer', 'distinct', Rule::exists('roles', 'id')->where('center_id', $center)->where('guard_name', 'web')->where(AssignableCenterRole::apply(...))],
             'branch_ids' => ['present', 'array', 'max:200'],
             'branch_ids.*' => ['required', 'integer', 'distinct', Rule::exists('branches', 'id')->where('center_id', $center)],
             'company_ids' => ['sometimes', 'array', 'max:50'],
@@ -30,10 +32,11 @@ class SaveMemberRequest extends ManageAccessRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'position' => ['sometimes', 'required', 'string', 'max:255'],
+            'position_id' => ['sometimes', 'nullable', 'integer', Rule::exists('positions', 'id')->where('center_id', $center)],
             'hired_at' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['sometimes', 'boolean'],
-            'avatar' => ['bail', 'nullable', 'string', 'max:90000', $this->validateAvatar(...)],
+            'avatar' => ['bail', 'nullable', 'string', 'max:'.CrmImage::MAX_LENGTH, new CrmImage],
             ...$this->permissions(),
         ];
 
@@ -52,20 +55,5 @@ class SaveMemberRequest extends ManageAccessRequest
         }
 
         return [...$rules, 'login' => ['sometimes', ...$login], 'password' => ['sometimes', ...$password]];
-    }
-
-    private function validateAvatar(string $attribute, string $value, Closure $fail): void
-    {
-        if (! preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$#D', $value, $matches)) {
-            $fail('PNG, JPEG yoki WebP rasm tanlang.');
-
-            return;
-        }
-
-        $bytes = base64_decode($matches[2], true);
-        $image = $bytes !== false ? @getimagesizefromstring($bytes) : false;
-        if ($image === false || $image['mime'] !== $matches[1] || $image[0] > 512 || $image[1] > 512) {
-            $fail('Rasm formati noto‘g‘ri yoki o‘lchami 512 pikseldan katta.');
-        }
     }
 }

@@ -10,5 +10,8 @@ interface CenterContract
 {
     public function available(User $user): Collection;
 
+    /** @return array{members: ?int, branches: ?int} */
+    public function settingsCounts(EducationCenter $center, User $user): array;
+
     public function update(EducationCenter $center, array $attributes): EducationCenter;
 }

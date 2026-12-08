@@ -3,8 +3,10 @@
 namespace App\Services\Crm;
 
 use App\Enums\CenterPermission;
+use App\Models\Branch;
 use App\Models\EducationCenter;
 use App\Models\User;
+use App\Scopes\BranchScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
@@ -27,6 +29,20 @@ class CenterService implements CenterContract
 
                 return ['id' => $center->id, 'name' => $center->name, 'permissions' => $permissions];
             });
+    }
+
+    public function settingsCounts(EducationCenter $center, User $user): array
+    {
+        $gate = Gate::forUser($user);
+
+        return [
+            'members' => $gate->allows('access', [$center, CenterPermission::ManageAccess])
+                ? $center->members()->where('users.id', '!=', $center->owner_user_id)->count()
+                : null,
+            'branches' => $gate->allows('access', [$center, CenterPermission::ViewBranches])
+                ? BranchScope::apply(Branch::query(), $center, $user, 'id')->count()
+                : null,
+        ];
     }
 
     public function update(EducationCenter $center, array $attributes): EducationCenter

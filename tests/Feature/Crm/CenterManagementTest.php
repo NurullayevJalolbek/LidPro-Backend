@@ -42,16 +42,34 @@ class CenterManagementTest extends TestCase
         $center = $this->center($owner);
         $other = $this->center(User::factory()->create());
         $outside = $this->branch($other);
+        $company = $center->companies()->create(['name' => 'Head office']);
+        $foreign = $other->companies()->create(['name' => 'Foreign office']);
+        $this->getJson($this->url($center, '/branches/company-options'))->assertUnauthorized();
         $this->signIn($owner);
+        $this->getJson($this->url($center, '/branches/company-options'))->assertOk()
+            ->assertExactJson(['data' => [['id' => $company->id, 'name' => 'Head office', 'is_active' => true]]]);
+
+        $base = ['name' => 'New', 'address' => 'Example street', 'phone' => null];
+        $this->postJson($this->url($center, '/branches'), $base)->assertUnprocessable()->assertJsonValidationErrors('company_id');
+        $this->postJson($this->url($center, '/branches'), [...$base, 'company_id' => $foreign->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('company_id');
+        $this->postJson($this->url($center, '/branches'), [...$base, 'company_id' => $company->id, 'latitude' => 39.66])
+            ->assertUnprocessable()->assertJsonValidationErrors('longitude');
 
         $this->postJson($this->url($center, '/branches'), ['name' => 'Front'])->assertUnprocessable()->assertJsonValidationErrors('address');
         $response = $this->postJson($this->url($center, '/branches'), [
-            'name' => 'New', 'address' => 'Example street', 'phone' => null, 'center_id' => $other->id,
-        ])->assertCreated()->assertJsonPath('data.center_id', $center->id)->assertJsonPath('data.is_active', true);
+            ...$base, 'center_id' => $other->id, 'company_id' => $company->id, 'latitude' => 39.66, 'longitude' => 66.97,
+        ])->assertCreated()->assertJsonPath('data.center_id', $center->id)->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.company_id', $company->id)->assertJsonPath('data.company_name', $company->name)
+            ->assertJsonPath('data.latitude', 39.66)->assertJsonPath('data.longitude', 66.97);
         $id = $response->json('data.id');
         $this->putJson($this->url($center, '/branches/'.$id), ['name' => 'New name', 'address' => 'Example street', 'is_active' => false])
             ->assertOk()->assertJsonPath('data.is_active', false);
-        $this->getJson($this->url($center, '/branches'))->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($this->url($center, '/branches'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.company_name', $company->name)->assertJsonPath('data.0.longitude', 66.97);
+        $this->putJson($this->url($center, '/branches/'.$id), [...$base, 'company_id' => $foreign->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('company_id');
+        $this->assertThrows(fn () => $center->branches()->create([...$base, 'company_id' => $foreign->id]), QueryException::class);
         $this->putJson($this->url($center, '/branches/'.$outside->id), ['name' => 'Wrong', 'address' => 'Wrong'])->assertNotFound();
     }
 
@@ -88,8 +106,35 @@ class CenterManagementTest extends TestCase
         $this->postJson($this->url($first, '/branches'), ['name' => 'New', 'address' => 'Address'])->assertForbidden();
         $this->getJson($this->url($first, '/access'))->assertForbidden();
         $this->getJson($this->url($second, '/branches'))->assertForbidden();
+        $this->getJson($this->url($second, '/branches/company-options'))->assertForbidden();
         $this->getJson($this->url($second))->assertOk();
         $this->assertNull(getPermissionsTeamId());
+    }
+
+    public function test_settings_counts_follow_member_and_branch_visibility(): void
+    {
+        $owner = User::factory()->create();
+        $employee = User::factory()->create();
+        $center = $this->center($owner);
+        $other = $this->center(User::factory()->create());
+        $assigned = $this->branch($center);
+        $this->branch($center);
+        $this->branch($other);
+        $path = $this->url($center, '/settings-counts');
+
+        $this->getJson($path)->assertUnauthorized();
+        $this->signIn($owner);
+        $this->postJson($this->url($center, '/users/attach'), [
+            'login' => $employee->login, 'role_ids' => [], 'permissions' => ['branches.view'], 'branch_ids' => [$assigned->id],
+        ])->assertOk();
+        $this->getJson($path)->assertOk()->assertExactJson(['data' => ['members' => 1, 'branches' => 2]]);
+        $this->getJson($this->url($other, '/settings-counts'))->assertForbidden();
+        $this->getJson('/api/v1/centers/999999/settings-counts')->assertNotFound();
+
+        $this->signIn($employee);
+        $this->getJson($path)->assertOk()->assertExactJson(['data' => ['members' => null, 'branches' => 1]]);
+        $assigned->update(['is_active' => false]);
+        $this->getJson($path)->assertOk()->assertExactJson(['data' => ['members' => null, 'branches' => 0]]);
     }
 
     public function test_owner_can_create_users_and_edit_grants_but_cannot_assign_foreign_roles_or_branches(): void

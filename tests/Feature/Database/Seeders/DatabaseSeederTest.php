@@ -105,6 +105,8 @@ class DatabaseSeederTest extends TestCase
         $teams = require database_path('migrations/2026_12_05_211114_create_permission_tables.php');
         $centers = require database_path('migrations/2026_12_05_211113_create_crm_tenant_tables.php');
         $profiles = require database_path('migrations/2026_12_05_221537_add_company_and_staff_profiles.php');
+        $students = require database_path('migrations/2026_12_06_230000_expand_students.php');
+        $students->down();
         $profiles->down();
         $teams->down();
         $centers->down();
@@ -117,6 +119,7 @@ class DatabaseSeederTest extends TestCase
         $centers->up();
         $teams->up();
         $profiles->up();
+        $students->up();
 
         $this->assertDatabaseHas('users', [
             'id' => $crmAdmin->id,

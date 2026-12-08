@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['center_id', 'user_id', 'name', 'phone', 'position', 'hired_at', 'is_active', 'note', 'avatar'])]
+#[Fillable(['center_id', 'user_id', 'name', 'phone', 'position', 'position_id', 'hired_at', 'is_active', 'note', 'avatar'])]
 class Staff extends Model
 {
     protected $table = 'staff';
@@ -20,6 +20,11 @@ class Staff extends Model
     public function center(): BelongsTo
     {
         return $this->belongsTo(EducationCenter::class, 'center_id');
+    }
+
+    public function positionRecord(): BelongsTo
+    {
+        return $this->belongsTo(Position::class, 'position_id');
     }
 
     public function companies(): BelongsToMany

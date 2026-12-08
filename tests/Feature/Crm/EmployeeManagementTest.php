@@ -108,6 +108,70 @@ class EmployeeManagementTest extends TestCase
             ->assertOk()->assertJsonPath('data.company_ids', [$second->id]);
     }
 
+    public function test_owner_can_remove_an_employee_created_only_for_this_center(): void
+    {
+        $owner = User::factory()->create();
+        $center = $this->center($owner);
+        $company = $center->companies()->create(['name' => 'Academy']);
+        $branch = $center->branches()->create(['name' => 'Central', 'address' => 'Center street', 'is_active' => true]);
+        $path = $this->path($center, '/users');
+        $this->login($owner);
+        $id = $this->postJson($path, [
+            ...$this->grants(), 'name' => 'Employee', 'login' => 'temporary-employee', 'password' => 'fixture-password',
+            'company_ids' => [$company->id], 'branch_ids' => [$branch->id], 'permissions' => ['center.view'],
+        ])->assertCreated()->json('data.id');
+
+        $employee = User::query()->findOrFail($id);
+        $staffId = $employee->staffProfiles()->firstOrFail()->id;
+        $token = $employee->createToken('employee')->accessToken;
+        $this->deleteJson($path.'/'.$id)->assertOk()->assertJsonPath('data', null);
+        $this->assertModelMissing($employee);
+        $this->assertModelMissing($token);
+        $this->assertDatabaseMissing('staff', ['id' => $staffId]);
+        $this->assertDatabaseMissing('company_staff', ['staff_id' => $staffId]);
+        $this->assertDatabaseMissing('center_users', ['center_id' => $center->id, 'user_id' => $id]);
+        $this->assertDatabaseMissing('branch_users', ['center_id' => $center->id, 'user_id' => $id]);
+        $this->assertDatabaseMissing('model_has_permissions', ['center_id' => $center->id, 'model_id' => $id]);
+        $this->getJson($this->path($center, '/access'))->assertOk()->assertJsonCount(0, 'data.members');
+        $this->deleteJson($path.'/'.$id)->assertNotFound();
+    }
+
+    public function test_employee_removal_is_authorized_and_preserves_other_centers(): void
+    {
+        $owner = User::factory()->create();
+        $employee = User::factory()->create();
+        $center = $this->center($owner);
+        $other = $this->center($owner);
+        $path = $this->path($center, '/users/'.$employee->id);
+
+        $this->deleteJson($path)->assertUnauthorized();
+        $this->login($owner);
+        $this->deleteJson($path)->assertNotFound();
+        $this->deleteJson($this->path($center, '/users/'.$owner->id))->assertForbidden();
+
+        foreach ([$center, $other] as $team) {
+            $role = $this->postJson($this->path($team, '/roles'), [
+                'name' => 'Reception', 'permissions' => ['center.view'],
+            ])->assertCreated()->json('data.id');
+            $this->postJson($this->path($team, '/users/attach'), [
+                ...$this->grants(), 'login' => $employee->login, 'role_ids' => [$role], 'permissions' => ['center.view'],
+            ])->assertOk();
+        }
+
+        $this->login($employee);
+        $this->deleteJson($path)->assertForbidden();
+        $this->login($owner);
+        $this->deleteJson($path)->assertOk()->assertJsonPath('data', null);
+        $this->assertModelExists($employee);
+        $this->assertDatabaseMissing('model_has_roles', ['center_id' => $center->id, 'model_id' => $employee->id]);
+        $this->assertDatabaseHas('model_has_roles', ['center_id' => $other->id, 'model_id' => $employee->id]);
+        $this->assertDatabaseHas('model_has_permissions', ['center_id' => $other->id, 'model_id' => $employee->id]);
+        $this->assertDatabaseHas('staff', ['center_id' => $other->id, 'user_id' => $employee->id]);
+        $this->login($employee);
+        $this->getJson($this->path($center, ''))->assertForbidden();
+        $this->getJson($this->path($other, ''))->assertOk();
+    }
+
     private function grants(): array
     {
         return ['role_ids' => [], 'branch_ids' => [], 'permissions' => []];
