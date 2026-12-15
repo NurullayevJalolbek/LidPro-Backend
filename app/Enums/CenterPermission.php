@@ -16,13 +16,16 @@ enum CenterPermission: string
     case AssignStudents = 'students.assign';
     case StudentDocuments = 'students.documents';
     case StudentWorkbook = 'students.workbook';
+    case ViewLeads = 'leads.view';
+    case ManageLeads = 'leads.manage';
+    case ManageLeadSettings = 'leads.settings';
     case ManageAccess = 'access.manage';
 
     public function isDelegable(): bool
     {
         return match ($this) {
-            self::ViewCenter, self::EditCenter, self::ViewBranches, self::EditBranch, self::ViewCompanies, self::ViewStudents, self::EditStudents, self::AssignStudents => true,
-            self::CreateBranch, self::ManageCompanies, self::ManageAccess, self::StudentDocuments, self::StudentWorkbook => false,
+            self::ViewCenter, self::EditCenter, self::ViewBranches, self::EditBranch, self::ViewCompanies, self::ViewStudents, self::EditStudents, self::AssignStudents, self::ViewLeads, self::ManageLeads => true,
+            self::CreateBranch, self::ManageCompanies, self::ManageAccess, self::StudentDocuments, self::StudentWorkbook, self::ManageLeadSettings => false,
         };
     }
 }

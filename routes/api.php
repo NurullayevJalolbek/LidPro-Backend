@@ -5,8 +5,11 @@ use App\Http\Controllers\Api\V1\Crm\AccessController;
 use App\Http\Controllers\Api\V1\Crm\BranchController;
 use App\Http\Controllers\Api\V1\Crm\CenterController;
 use App\Http\Controllers\Api\V1\Crm\CompanyController;
+use App\Http\Controllers\Api\V1\Crm\LeadController;
+use App\Http\Controllers\Api\V1\Crm\MetaLeadController;
 use App\Http\Controllers\Api\V1\Crm\PositionController;
 use App\Http\Controllers\Api\V1\Crm\StudentController;
+use App\Http\Controllers\Api\V1\MetaLeadWebhookController;
 use App\Http\Middleware\RequireActiveApiUser;
 use App\Http\Middleware\UseEducationCenter;
 use Illuminate\Http\Response;
@@ -14,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('v1/health', fn (): Response => response()->noContent(204, ['Cache-Control' => 'no-store']))
     ->name('api.v1.health');
+
+Route::get('v1/webhooks/meta/leads', [MetaLeadWebhookController::class, 'verify'])->name('api.v1.meta.leads.verify');
+Route::post('v1/webhooks/meta/leads', [MetaLeadWebhookController::class, 'receive'])->name('api.v1.meta.leads.receive');
 
 Route::prefix('v1/auth')->name('api.v1.auth.')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
@@ -40,6 +46,25 @@ Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', Re
         Route::get('companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
         Route::post('companies', [CompanyController::class, 'save'])->name('companies.store');
         Route::put('companies/{company}', [CompanyController::class, 'save'])->whereNumber('company')->name('companies.update');
+        Route::prefix('leads')->name('leads.')->group(function (): void {
+            Route::get('/', [LeadController::class, 'index'])->name('index');
+            Route::get('options', [LeadController::class, 'options'])->name('options');
+            Route::post('pipelines', [LeadController::class, 'pipeline'])->name('pipelines.store');
+            Route::put('pipelines/{pipeline}', [LeadController::class, 'pipeline'])->whereNumber('pipeline')->name('pipelines.update');
+            Route::post('/', [LeadController::class, 'save'])->name('store');
+            Route::get('{lead}', [LeadController::class, 'show'])->whereNumber('lead')->name('show');
+            Route::put('{lead}', [LeadController::class, 'save'])->whereNumber('lead')->name('update');
+            Route::patch('{lead}/stage', [LeadController::class, 'move'])->whereNumber('lead')->name('move');
+            Route::post('{lead}/accept', [LeadController::class, 'accept'])->whereNumber('lead')->name('accept');
+            Route::post('{lead}/archive', [LeadController::class, 'archive'])->whereNumber('lead')->name('archive');
+            Route::post('{lead}/restore', [LeadController::class, 'archive'])->whereNumber('lead')->name('restore');
+        });
+        Route::prefix('lead-integrations/meta')->name('lead-integrations.meta.')->group(function (): void {
+            Route::get('/', [MetaLeadController::class, 'index'])->name('index');
+            Route::post('/', [MetaLeadController::class, 'connect'])->name('connect');
+            Route::delete('{connection}', [MetaLeadController::class, 'disconnect'])->whereNumber('connection')->name('disconnect');
+            Route::post('{connection}/retry', [MetaLeadController::class, 'retry'])->whereNumber('connection')->name('retry');
+        });
         Route::prefix('students')->name('students.')->group(function (): void {
             Route::get('/', [StudentController::class, 'index'])->name('index');
             Route::post('/', [StudentController::class, 'save'])->name('store');

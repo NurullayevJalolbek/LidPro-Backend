@@ -14,6 +14,14 @@ return [
     |
     */
 
+    'meta_leads' => [
+        'app_id' => env('META_LEADS_APP_ID'),
+        'app_secret' => env('META_LEADS_APP_SECRET'),
+        'verify_token' => env('META_LEADS_VERIFY_TOKEN'),
+        'version' => env('META_LEADS_GRAPH_VERSION', 'v26.0'),
+        'callback_url' => env('META_LEADS_CALLBACK_URL'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
