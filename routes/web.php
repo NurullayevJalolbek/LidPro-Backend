@@ -14,6 +14,7 @@ Route::post('/login', [SessionController::class, 'store'])
 Route::post('/logout', [SessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
+    
 
 Route::get('{document}/{slug?}', [PrivacyController::class, 'show'])
     ->whereIn('document', ['privacy-policy', 'data-deletion'])->where('slug', '[a-z0-9-]+')->name('privacy.show');
