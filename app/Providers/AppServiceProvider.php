@@ -16,6 +16,8 @@ use App\Services\Crm\PositionContract;
 use App\Services\Crm\PositionService;
 use App\Services\Leads\LeadContract;
 use App\Services\Leads\LeadService;
+use App\Services\Privacy\PrivacyContract;
+use App\Services\Privacy\PrivacyService;
 use App\Services\Students\StudentContract;
 use App\Services\Students\StudentService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -28,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(PrivacyContract::class, PrivacyService::class);
         $this->app->bind(LeadContract::class, LeadService::class);
         $this->app->bind(StudentContract::class, StudentService::class);
         $this->app->bind(AuthContract::class, AuthService::class);

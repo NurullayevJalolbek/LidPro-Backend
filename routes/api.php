@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Crm\MetaLeadController;
 use App\Http\Controllers\Api\V1\Crm\PositionController;
 use App\Http\Controllers\Api\V1\Crm\StudentController;
 use App\Http\Controllers\Api\V1\MetaLeadWebhookController;
+use App\Http\Controllers\PrivacyController;
 use App\Http\Middleware\RequireActiveApiUser;
 use App\Http\Middleware\UseEducationCenter;
 use Illuminate\Http\Response;
@@ -35,6 +36,9 @@ Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', Re
 
     Route::prefix('{center}')->where(['center' => '[0-9]+'])->middleware(UseEducationCenter::class)->group(function (): void {
         Route::get('/', [CenterController::class, 'show'])->name('centers.show');
+        Route::get('privacy-policy', [PrivacyController::class, 'settings'])->name('privacy.settings');
+        Route::put('privacy-policy', [PrivacyController::class, 'update'])->name('privacy.update');
+        Route::post('privacy-policy/preview/{document}', [PrivacyController::class, 'preview'])->whereIn('document', ['privacy-policy', 'data-deletion'])->name('privacy.preview');
         Route::get('settings-counts', [CenterController::class, 'settingsCounts'])->name('centers.settings-counts');
         Route::put('/', [CenterController::class, 'update'])->name('centers.update');
         Route::get('branches', [BranchController::class, 'index'])->name('branches.index');
@@ -94,3 +98,12 @@ Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', Re
         Route::put('roles/{role}', [AccessController::class, 'saveRole'])->whereNumber('role')->name('roles.update');
     });
 });
+
+Route::prefix('v1')->name('api.v1.')->middleware(['auth:sanctum', RequireActiveApiUser::class])->group(function (): void {
+    Route::get('privacy-policy', [PrivacyController::class, 'settings'])->name('privacy.settings');
+    Route::put('privacy-policy', [PrivacyController::class, 'update'])->name('privacy.update');
+    Route::post('privacy-policy/preview/{document}', [PrivacyController::class, 'preview'])->whereIn('document', ['privacy-policy', 'data-deletion'])->name('privacy.preview');
+});
+
+Route::get('v1/public/{document}/{slug?}', [PrivacyController::class, 'show'])
+    ->whereIn('document', ['privacy-policy', 'data-deletion'])->where('slug', '[a-z0-9-]+')->name('api.v1.privacy.show');
