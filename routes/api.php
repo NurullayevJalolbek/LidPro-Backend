@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Crm\BranchController;
 use App\Http\Controllers\Api\V1\Crm\CenterController;
 use App\Http\Controllers\Api\V1\Crm\CompanyController;
 use App\Http\Controllers\Api\V1\Crm\LeadController;
+use App\Http\Controllers\Api\V1\Crm\ScheduleController;
 use App\Http\Controllers\Api\V1\Crm\MetaLeadController;
 use App\Http\Controllers\Api\V1\Crm\PositionController;
 use App\Http\Controllers\Api\V1\Crm\StudentController;
@@ -50,6 +51,12 @@ Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', Re
         Route::get('companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
         Route::post('companies', [CompanyController::class, 'save'])->name('companies.store');
         Route::put('companies/{company}', [CompanyController::class, 'save'])->whereNumber('company')->name('companies.update');
+        Route::prefix('schedule')->name('schedule.')->group(function (): void {
+            Route::get('/', [ScheduleController::class, 'index'])->name('index');
+            Route::post('resources', [ScheduleController::class, 'resource'])->name('resource');
+            Route::post('lessons', [ScheduleController::class, 'lesson'])->name('lesson');
+            Route::delete('lessons/{lesson}', [ScheduleController::class, 'cancel'])->whereNumber('lesson')->name('cancel');
+        });
         Route::prefix('leads')->name('leads.')->group(function (): void {
             Route::get('/', [LeadController::class, 'index'])->name('index');
             Route::get('options', [LeadController::class, 'options'])->name('options');
