@@ -19,6 +19,42 @@ class LeadsTest extends TestCase
 
     private const HOOK = '/api/v1/webhooks/meta/leads';
 
+    public function test_pipeline_layout_and_inbox_assignment_are_scoped_and_atomic(): void
+    {
+        [$owner, $center, $branch, $path] = $this->fixture();
+        $url = "$path/leads";
+        $this->postJson("$url/assign")->assertUnauthorized();
+        $this->login($owner);
+        $id = $this->getJson("$url/options")->json('data.pipelines.0.id');
+        $stage = 's_1234567890abcdef';
+        $layout = ['order' => ['inbox', $stage, 'won', 'contact', 'follow_up', 'lost'], 'colors' => [$stage => '#AA4400'], 'accept' => $stage];
+        $data = ['name' => 'Doska', 'stage_labels' => [$stage => 'Sinov'], 'layout' => $layout];
+        $this->putJson("$url/pipelines/$id", $data)->assertOk()->assertJsonPath('data.layout.order.1', $stage);
+        $this->getJson("$url/options")->assertJsonPath("data.pipelines.0.layout.colors.$stage", '#AA4400');
+        $this->putJson("$url/pipelines/$id", [...$data, 'layout' => [...$layout, 'order' => ['inbox', 'contact']]])->assertUnprocessable();
+        $other = $this->postJson("$url/pipelines", ['name' => 'Other'])->json('data.id');
+        $record = ['pipeline_id' => $id, 'branch_id' => $branch->id, 'stage' => 'inbox', 'name' => 'Test'];
+        $this->postJson($url, [...$record, 'pipeline_id' => $other, 'stage' => $stage])->assertUnprocessable()->assertJsonValidationErrors('stage');
+        $ids = [];
+        foreach (range(1, 3) as $i) {
+            $ids[] = $this->postJson($url, $record)->assertCreated()->json('data.id');
+        }
+        $this->postJson("$url/$ids[2]/accept")->assertOk()->assertJsonPath('data.stage', $stage);
+        $payload = ['pipeline_id' => $id, 'ids' => $ids, 'assignee_id' => $owner->id];
+        $this->postJson("$url/assign", [])->assertUnprocessable()->assertJsonValidationErrors(['ids', 'assignee_id']);
+        $this->postJson("$url/assign", $payload)->assertConflict();
+        $this->postJson("$url/assign", [...$payload, 'ids' => array_slice($ids, 0, 2)])->assertOk()->assertJsonPath('data.assigned', 2);
+        $this->getJson("$url?pipeline_id=$id")->assertJsonPath('data.1.stage', $stage)->assertJsonPath('data.1.total', 3);
+        $this->patchJson("$url/$ids[0]/stage", ['stage' => 'won'])->assertOk();
+        $this->patchJson("$url/$ids[0]/stage", ['stage' => $stage])->assertOk();
+        $this->getJson("$url?pipeline_id=$id&view=list&stage=$stage")->assertJsonPath('meta.total', 3);
+        foreach (range(1, 9) as $i) {
+            $this->postJson($url, $record)->assertCreated();
+        }
+        $this->getJson("$url?pipeline_id=$id&column_pages[inbox]=2")->assertOk()
+            ->assertJsonPath('data.0.page', 2)->assertJsonCount(1, 'data.0.leads')->assertJsonCount(3, 'data.1.leads');
+    }
+
     public function test_workflow_limits_results_and_mutations_to_the_correct_work_space_and_branch(): void
     {
         [$owner, $center, $branch, $path] = $this->fixture();
@@ -47,6 +83,8 @@ class LeadsTest extends TestCase
         $this->login($member);
         $this->getJson("$path/lead-integrations/meta")->assertForbidden();
         $this->getJson("$path/leads?pipeline_id=$pipeline&view=list")->assertOk()->assertJsonPath('meta.total', 1);
+        $this->putJson("$path/leads/pipelines/$pipeline", ['name' => 'Restricted'])->assertForbidden();
+        $this->postJson("$path/leads/assign", ['pipeline_id' => $pipeline, 'ids' => [$hidden], 'assignee_id' => $member->id])->assertNotFound();
         $this->getJson("$path/leads/$hidden")->assertNotFound();
         $this->postJson("$path/leads/$hidden/accept")->assertNotFound();
         $this->postJson("$path/leads/$id/accept")->assertOk()->assertJsonPath('data.assignee_id', $member->id)->assertJsonPath('data.stage', 'contact');

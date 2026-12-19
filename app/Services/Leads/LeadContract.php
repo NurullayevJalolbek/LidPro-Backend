@@ -2,7 +2,6 @@
 
 namespace App\Services\Leads;
 
-use App\Enums\LeadStage;
 use App\Models\EducationCenter;
 use App\Models\Lead;
 use App\Models\LeadPipeline;
@@ -18,7 +17,9 @@ interface LeadContract
 
     public function save(EducationCenter $center, User $user, array $input, ?int $id): Lead;
 
-    public function move(EducationCenter $center, User $user, int $id, LeadStage $stage): Lead;
+    public function assign(EducationCenter $center, User $user, array $input): int;
+
+    public function move(EducationCenter $center, User $user, int $id, string $stage): Lead;
 
     public function accept(EducationCenter $center, User $user, int $id): Lead;
 

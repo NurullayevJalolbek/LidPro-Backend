@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\LeadSource;
-use App\Enums\LeadStage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +13,7 @@ class Lead extends Model
 {
     protected function casts(): array
     {
-        return ['stage' => LeadStage::class, 'source' => LeadSource::class, 'answers' => 'encrypted:array',
+        return ['source' => LeadSource::class, 'answers' => 'encrypted:array',
             'received_at' => 'datetime', 'archived_at' => 'datetime'];
     }
 

@@ -53,6 +53,7 @@ Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', Re
         Route::prefix('leads')->name('leads.')->group(function (): void {
             Route::get('/', [LeadController::class, 'index'])->name('index');
             Route::get('options', [LeadController::class, 'options'])->name('options');
+            Route::post('assign', [LeadController::class, 'assign'])->name('assign');
             Route::post('pipelines', [LeadController::class, 'pipeline'])->name('pipelines.store');
             Route::put('pipelines/{pipeline}', [LeadController::class, 'pipeline'])->whereNumber('pipeline')->name('pipelines.update');
             Route::post('/', [LeadController::class, 'save'])->name('store');

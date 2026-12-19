@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Crm;
 
 use App\Enums\CenterPermission;
-use App\Enums\LeadStage;
+use App\Http\Requests\Leads\AssignLeadsRequest;
 use App\Http\Requests\Leads\LeadListRequest;
 use App\Http\Requests\Leads\MoveLeadRequest;
 use App\Http\Requests\Leads\SaveLeadPipelineRequest;
@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\Gate;
 class LeadController
 {
     public function __construct(private LeadContract $leads) {}
+
+    public function assign(AssignLeadsRequest $request): JsonResponse
+    {
+        $count = $this->leads->assign($request->route('center'), $request->user(), $request->validated());
+
+        return response()->json(['data' => ['assigned' => $count]]);
+    }
 
     public function options(Request $request): JsonResponse
     {
@@ -63,7 +70,7 @@ class LeadController
         $center = $request->route('center');
         $lead = (int) $request->route('lead');
 
-        return new LeadResource($this->leads->move($center, $request->user(), $lead, LeadStage::from($request->validated('stage'))));
+        return new LeadResource($this->leads->move($center, $request->user(), $lead, $request->validated('stage')));
     }
 
     public function accept(Request $request): LeadResource
@@ -90,6 +97,6 @@ class LeadController
         $pipeline = $request->route('pipeline');
         $record = $this->leads->savePipeline($center, $request->validated(), $pipeline === null ? null : (int) $pipeline);
 
-        return response()->json(['data' => $record->only(['id', 'name', 'stage_labels'])], $pipeline ? 200 : 201);
+        return response()->json(['data' => $record->only(['id', 'name', 'stage_labels', 'layout'])], $pipeline ? 200 : 201);
     }
 }

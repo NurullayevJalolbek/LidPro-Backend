@@ -229,7 +229,7 @@ class MetaLeads
                 }
                 Lead::query()->firstOrCreate(['meta_lead_id' => $delivery->lead_id], [
                     'center_id' => $current->center_id, 'branch_id' => $current->branch_id, 'pipeline_id' => $current->pipeline_id,
-                    'stage' => LeadStage::Inbox, 'source' => $source, 'meta_form_id' => $form,
+                    'stage' => LeadStage::Inbox->value, 'source' => $source, 'meta_form_id' => $form,
                     'meta_ad_id' => $this->id($data['ad_id'] ?? null), 'answers' => $answers,
                     'name' => $name === '' ? null : mb_substr($name, 0, 180),
                     'phone' => mb_substr($answers['phone_number'][0] ?? '', 0, 45) ?: null,

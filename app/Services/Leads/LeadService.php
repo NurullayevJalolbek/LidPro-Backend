@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class LeadService implements LeadContract
 {
+    private const COLUMN_SIZE = 8;
+
     public function options(EducationCenter $center, User $user): array
     {
         $pipelines = LeadPipeline::query()->where('center_id', $center->id);
@@ -32,7 +34,7 @@ class LeadService implements LeadContract
         $owner = User::query()->whereKey($center->owner_user_id)->where('is_active', true)->first(['id', 'name']);
 
         return [
-            'pipelines' => (clone $pipelines)->orderBy('id')->get(['id', 'name', 'stage_labels']),
+            'pipelines' => (clone $pipelines)->orderBy('id')->get(['id', 'name', 'stage_labels', 'layout']),
             'branches' => $branches->map(function (Branch $branch) use ($owner, $members, $memberBranches): array {
                 $options = $memberBranches->get($branch->id, collect())
                     ->map(fn (BranchUser $membership) => $members->get($membership->user_id))->filter();
@@ -49,6 +51,9 @@ class LeadService implements LeadContract
     public function browse(EducationCenter $center, User $user, array $filters): array
     {
         $pipeline = LeadPipeline::query()->where('center_id', $center->id)->findOrFail($filters['pipeline_id']);
+        if (isset($filters['stage'])) {
+            $this->checkStage($pipeline, $filters['stage']);
+        }
         $query = $this->query($center, $user)->where('pipeline_id', $pipeline->id);
         ($filters['archived'] ?? false) ? $query->whereNotNull('archived_at') : $query->whereNull('archived_at');
 
@@ -76,12 +81,16 @@ class LeadService implements LeadContract
 
         $counts = (clone $query)->reorder()->selectRaw('stage, COUNT(*) AS total')->groupBy('stage')->pluck('total', 'stage');
         $columns = [];
-        foreach (LeadStage::cases() as $stage) {
-            $count = (int) ($counts[$stage->value] ?? 0);
+        foreach ($pipeline->stageIds() as $stage) {
+            $count = (int) ($counts[$stage] ?? 0);
+            $last = max(1, (int) ceil($count / self::COLUMN_SIZE));
+            $page = min($last, (int) ($filters['column_pages'][$stage] ?? 1));
             $columns[] = [
-                'stage' => $stage->value,
+                'page' => $page,
+                'last_page' => $last,
+                'stage' => $stage,
                 'total' => $count,
-                'leads' => $count ? (clone $query)->where('stage', $stage)->limit(8)->get() : collect(),
+                'leads' => $count ? (clone $query)->where('stage', $stage)->forPage($page, self::COLUMN_SIZE)->get() : collect(),
             ];
         }
 
@@ -105,17 +114,19 @@ class LeadService implements LeadContract
                 $this->checkAssignee($center, $input['branch_id'], $input['assignee_id']);
             }
 
+            $this->checkStage($this->pipeline($center, $input['pipeline_id']), $input['stage']);
             $lead->fill($input)->save();
 
             return $lead->load(['branch:id,name', 'assignee:id,name']);
         });
     }
 
-    public function move(EducationCenter $center, User $user, int $id, LeadStage $stage): Lead
+    public function move(EducationCenter $center, User $user, int $id, string $stage): Lead
     {
         return DB::transaction(function () use ($center, $user, $id, $stage): Lead {
             $lead = $this->query($center, $user)->lockForUpdate()->findOrFail($id);
             abort_if($lead->archived_at !== null, 409, 'Arxivdagi lidni avval qaytaring.');
+            $this->checkStage($this->pipeline($center, $lead->pipeline_id), $stage);
             $lead->update(['stage' => $stage]);
 
             return $lead->load(['branch:id,name', 'assignee:id,name']);
@@ -126,10 +137,10 @@ class LeadService implements LeadContract
     {
         return DB::transaction(function () use ($center, $user, $id): Lead {
             $lead = $this->query($center, $user)->lockForUpdate()->findOrFail($id);
-            abort_unless($lead->archived_at === null && $lead->stage === LeadStage::Inbox && $lead->assignee_id === null, 409, 'Bu lid qabul qilib bo‘lingan yoki arxivda.');
+            abort_unless($lead->archived_at === null && $lead->stage === LeadStage::Inbox->value && $lead->assignee_id === null, 409, 'Bu lid qabul qilib bo‘lingan yoki arxivda.');
             $this->checkBranch($center, $user, $lead->branch_id);
             $this->checkAssignee($center, $lead->branch_id, $user->id);
-            $lead->update(['assignee_id' => $user->id, 'stage' => LeadStage::Contact]);
+            $lead->update(['assignee_id' => $user->id, 'stage' => $this->pipeline($center, $lead->pipeline_id)->acceptanceStage()]);
 
             return $lead->load(['branch:id,name', 'assignee:id,name']);
         });
@@ -155,10 +166,56 @@ class LeadService implements LeadContract
                 throw ValidationException::withMessages(['name' => 'Bu nomli savdo doskasi mavjud.']);
             }
 
+            $order = $input['layout']['order'] ?? $pipeline->stageIds();
+            $target = $input['layout']['accept'] ?? $pipeline->acceptanceStage();
+            $labels = array_replace($pipeline->stage_labels ?? [], $input['stage_labels'] ?? []);
+            if (array_diff($pipeline->stageIds(), $order) || ($order[0] ?? null) !== LeadStage::Inbox->value
+                || ! in_array($target, $order, true) || $target === LeadStage::Inbox->value
+                || array_diff(array_keys($labels), $order) || array_diff(array_keys($input['layout']['colors'] ?? []), $order)) {
+                throw ValidationException::withMessages(['layout' => 'Doska o‘zgargan yoki tartib noto‘g‘ri. Sahifani yangilang.']);
+            }
+            foreach ($order as $key) {
+                if (! LeadStage::tryFrom($key) && (! preg_match('/^s_[a-f0-9]{16}$/D', $key) || trim($labels[$key] ?? '') === '')) {
+                    throw ValidationException::withMessages(['stage_labels' => 'Yangi voronka nomini kiriting.']);
+                }
+            }
+            $input['stage_labels'] = $labels ?: null;
             $pipeline->fill($input)->save();
 
             return $pipeline;
         });
+    }
+
+    public function assign(EducationCenter $center, User $user, array $input): int
+    {
+        return DB::transaction(function () use ($center, $user, $input): int {
+            $pipeline = $this->pipeline($center, $input['pipeline_id']);
+            $leads = $this->query($center, $user)->where('pipeline_id', $pipeline->id)
+                ->whereKey($input['ids'])->orderBy('id')->lockForUpdate()->get();
+            abort_unless($leads->count() === count($input['ids']), 404);
+            foreach ($leads->pluck('branch_id')->unique() as $branch) {
+                $this->checkBranch($center, $user, $branch);
+                $this->checkAssignee($center, $branch, $input['assignee_id']);
+            }
+            foreach ($leads as $lead) {
+                abort_if($lead->archived_at || $lead->assignee_id || $lead->stage !== LeadStage::Inbox->value, 409, 'Lid holati o‘zgardi. Doskani yangilang.');
+                $lead->update(['assignee_id' => $input['assignee_id'], 'stage' => $pipeline->acceptanceStage()]);
+            }
+
+            return $leads->count();
+        });
+    }
+
+    private function pipeline(EducationCenter $center, int $id): LeadPipeline
+    {
+        return LeadPipeline::query()->where('center_id', $center->id)->findOrFail($id);
+    }
+
+    private function checkStage(LeadPipeline $pipeline, string $stage): void
+    {
+        if (! in_array($stage, $pipeline->stageIds(), true)) {
+            throw ValidationException::withMessages(['stage' => 'Ushbu doskadagi voronkani tanlang.']);
+        }
     }
 
     private function query(EducationCenter $center, User $user): Builder
