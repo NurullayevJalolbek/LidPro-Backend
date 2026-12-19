@@ -22,6 +22,8 @@ class LeadListRequest extends FormRequest
             'assignee_id' => ['nullable', 'integer', 'min:1'], 'source' => ['nullable', Rule::enum(LeadSource::class)],
             'stage' => ['nullable', 'string', 'max:20'], 'search' => ['nullable', 'string', 'max:180'],
             'archived' => ['nullable', 'boolean'], 'view' => ['nullable', Rule::in(['board', 'list'])],
+            'only_stages' => ['sometimes', 'array', 'list', 'min:1', 'max:2'],
+            'only_stages.*' => ['required', 'string', 'max:20', 'distinct'],
             'column_pages' => ['sometimes', 'array', 'max:50'],
             'column_pages.*' => ['integer', 'between:1,1000000'],
             'page' => ['nullable', 'integer', 'between:1,10000'], 'per_page' => ['nullable', 'integer', 'between:1,100'],

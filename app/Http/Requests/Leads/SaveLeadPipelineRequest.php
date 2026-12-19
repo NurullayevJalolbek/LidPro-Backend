@@ -10,12 +10,15 @@ class SaveLeadPipelineRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::allows('access', [$this->route('center'), CenterPermission::ManageLeadSettings]);
+        return (! $this->has('inbox_user_ids') || $this->route('center')->isOwnedBy($this->user()))
+            && Gate::allows('access', [$this->route('center'), CenterPermission::ManageLeadSettings]);
     }
 
     public function rules(): array
     {
         return [
+            'inbox_user_ids' => ['sometimes', 'array', 'list', 'max:500'],
+            'inbox_user_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
             'name' => ['required', 'string', 'max:80'],
             'stage_labels' => ['nullable', 'array', 'max:50'],
             'layout' => ['sometimes', 'required', 'array:order,colors,accept'],

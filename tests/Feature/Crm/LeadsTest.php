@@ -46,6 +46,9 @@ class LeadsTest extends TestCase
         $this->postJson("$url/assign", [...$payload, 'ids' => array_slice($ids, 0, 2)])->assertOk()->assertJsonPath('data.assigned', 2);
         $this->getJson("$url?pipeline_id=$id")->assertJsonPath('data.1.stage', $stage)->assertJsonPath('data.1.total', 3);
         $this->patchJson("$url/$ids[0]/stage", ['stage' => 'won'])->assertOk();
+        $this->getJson("$url?pipeline_id=$id&only_stages[]=$stage&only_stages[]=won")->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('data.0.total', 2)->assertJsonPath('data.1.total', 1);
+        $this->getJson("$url?pipeline_id=$id&only_stages[]=missing")->assertUnprocessable();
         $this->patchJson("$url/$ids[0]/stage", ['stage' => $stage])->assertOk();
         $this->getJson("$url?pipeline_id=$id&view=list&stage=$stage")->assertJsonPath('meta.total', 3);
         foreach (range(1, 9) as $i) {
@@ -63,7 +66,7 @@ class LeadsTest extends TestCase
         $this->login($owner);
         $pipeline = $this->getJson("$path/leads/options")->assertOk()->assertJsonCount(5, 'data.stages')->json('data.pipelines.0.id');
         $this->postJson("$path/leads/pipelines", ['name' => 'Summer', 'stage_labels' => ['inbox' => 'Incoming']])
-            ->assertCreated()->assertJsonPath('data.stage_labels.inbox', 'Incoming');
+            ->assertCreated()->assertJsonPath('data.stage_labels.inbox', 'Yangi lidlar');
         $this->postJson("$path/leads/pipelines", ['name' => 'Summer'])->assertUnprocessable()->assertJsonValidationErrors('name');
         $this->putJson("$path/leads/pipelines/$pipeline", ['name' => 'LidPro'])->assertOk()->assertJsonPath('data.name', 'LidPro');
         $this->putJson("$path/leads/pipelines/999999", ['name' => 'Missing'])->assertNotFound();
@@ -82,6 +85,28 @@ class LeadsTest extends TestCase
         setPermissionsTeamId(null);
         $this->login($member);
         $this->getJson("$path/lead-integrations/meta")->assertForbidden();
+        $this->getJson("$path/leads/options")->assertOk()->assertJsonPath('data.pipelines.0.can_view_inbox', false);
+        $this->getJson("$path/leads?pipeline_id=$pipeline")->assertOk()->assertJsonPath('data.0.stage', 'inbox')
+            ->assertJsonPath('data.0.total', 0)->assertJsonCount(0, 'data.0.leads');
+        $this->getJson("$path/leads?pipeline_id=$pipeline&view=list&search=Aziza")->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson("$path/leads/$id")->assertNotFound();
+        $this->postJson("$path/leads/$id/accept")->assertNotFound();
+        $this->patchJson("$path/leads/$id/stage", ['stage' => 'won'])->assertNotFound();
+        $this->postJson("$path/leads/$id/archive")->assertNotFound();
+        $this->putJson("$path/leads/$id", $record)->assertNotFound();
+        $this->postJson("$path/leads", $record)->assertForbidden();
+        $this->postJson("$path/leads/assign", ['pipeline_id' => $pipeline, 'ids' => [$id], 'assignee_id' => $member->id])->assertNotFound();
+        $access = ['name' => 'LidPro', 'inbox_user_ids' => [$member->id]];
+        $url = "$path/leads/pipelines/$pipeline";
+        $this->putJson($url, $access)->assertForbidden();
+        $this->login($owner);
+        $this->putJson($url, [...$access, 'inbox_user_ids' => [User::factory()->create()->id]])->assertUnprocessable();
+        $this->putJson($url, $access)->assertOk();
+        $this->putJson($url, ['name' => 'LidPro'])->assertOk();
+        $this->getJson("$path/leads/options")->assertJsonPath('data.pipelines.0.inbox_user_ids', [$member->id]);
+        $this->login($member);
+        $this->getJson("$path/leads/options")->assertJsonPath('data.pipelines.0.can_view_inbox', true)
+            ->assertJsonPath('data.pipelines.1.can_view_inbox', false)->assertJsonPath('data.pipelines.0.inbox_user_ids', null);
         $this->getJson("$path/leads?pipeline_id=$pipeline&view=list")->assertOk()->assertJsonPath('meta.total', 1);
         $this->putJson("$path/leads/pipelines/$pipeline", ['name' => 'Restricted'])->assertForbidden();
         $this->postJson("$path/leads/assign", ['pipeline_id' => $pipeline, 'ids' => [$hidden], 'assignee_id' => $member->id])->assertNotFound();
@@ -96,11 +121,18 @@ class LeadsTest extends TestCase
         $this->getJson("$path/leads?pipeline_id=$pipeline&view=list&archived=1")->assertOk()->assertJsonPath('data.0.id', $id);
         $this->postJson("$path/leads/$id/restore")->assertOk()->assertJsonPath('data.archived_at', null);
 
+        $this->login($owner);
+        $this->putJson($url, [...$access, 'inbox_user_ids' => []])->assertOk();
+        $this->login($member);
+        $this->patchJson("$path/leads/$id/stage", ['stage' => 'inbox'])->assertForbidden();
+        $this->getJson("$path/leads/$id")->assertOk();
         [, , , $foreign] = $this->fixture();
         $this->getJson("$foreign/leads/options")->assertForbidden();
     }
 
-    public function test_meta_connections_verify_tokens_and_import_signed_deliveries_once(): void
+    #[\PHPUnit\Framework\Attributes\TestWith(['ig', 'instagram'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['fb', 'facebook'])]
+    public function test_meta_connections_verify_tokens_and_import_signed_deliveries_once(string $platform, string $source): void
     {
         $this->configureMeta();
         [$owner, $center, $branch, $path] = $this->fixture();
@@ -120,7 +152,7 @@ class LeadsTest extends TestCase
             'https://graph.facebook.com/*/201?*' => Http::response(['id' => '201', 'page_id' => '100']),
             'https://graph.facebook.com/*/100/subscribed_apps' => Http::response(['success' => true]),
             'https://graph.facebook.com/*/701?*' => Http::response([
-                'id' => '701', 'form_id' => '201', 'platform' => 'ig', 'created_time' => '2026-12-08T00:00:00+0000',
+                'id' => '701', 'form_id' => '201', 'platform' => $platform, 'created_time' => '2026-12-08T00:00:00+0000',
                 'field_data' => [['name' => 'full_name', 'values' => ['Integration Test']],
                     ['name' => 'phone_number', 'values' => ['+998000000000']], ['name' => 'course', 'values' => ['Mathematics']]],
             ]),
@@ -153,8 +185,8 @@ class LeadsTest extends TestCase
         $this->artisan('meta:import-leads')->assertSuccessful();
         $this->artisan('meta:import-leads')->assertSuccessful();
         $this->assertDatabaseCount('leads', 1);
-        $lead = $this->getJson("$path/leads?pipeline_id=$pipeline&source=instagram")->assertOk()->assertJsonPath('data.0.total', 1)
-            ->assertJsonPath('data.0.leads.0.name', 'Integration Test')->assertJsonMissingPath('data.0.leads.0.answers')->json('data.0.leads.0.id');
+        $lead = $this->getJson("$path/leads?pipeline_id=$pipeline&source=$source")->assertOk()->assertJsonPath('data.0.total', 1)
+            ->assertJsonPath('data.0.stage', 'inbox')->assertJsonPath('data.0.leads.0.name', 'Integration Test')->assertJsonMissingPath('data.0.leads.0.answers')->json('data.0.leads.0.id');
         $this->getJson("$path/leads/$lead")->assertOk()->assertJsonPath('data.answers.course.0', 'Mathematics');
         $this->assertStringNotContainsString('Mathematics', DB::table('leads')->where('id', $lead)->value('answers'));
         $this->deleteJson("$settings/$id")->assertOk()->assertJsonPath('data.connections.0.enabled', false);
