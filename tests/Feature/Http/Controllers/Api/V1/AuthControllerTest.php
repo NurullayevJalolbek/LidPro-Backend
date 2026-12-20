@@ -19,6 +19,7 @@ class AuthControllerTest extends TestCase
         $profile = [
             ...$user->only('id', 'name', 'username', 'email'),
             'role' => null,
+            'panel' => 'crm',
             'client_id' => null,
         ];
 

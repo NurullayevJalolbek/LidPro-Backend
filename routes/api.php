@@ -1,5 +1,9 @@
 <?php
 
+use App\Enums\Panel;
+use App\Http\Controllers\Api\V1\PlatformController;
+use App\Http\Middleware\RequirePanel;
+
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\Crm\AccessController;
 use App\Http\Controllers\Api\V1\Crm\BranchController;
@@ -32,7 +36,13 @@ Route::prefix('v1/auth')->name('api.v1.auth.')->group(function (): void {
     });
 });
 
-Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', RequireActiveApiUser::class])->group(function (): void {
+Route::prefix('v1/admin')->name('api.v1.admin.')->middleware(['auth:sanctum', RequireActiveApiUser::class, RequirePanel::class.':'.Panel::Admin->value, 'cache.headers:no_store'])->group(function (): void {
+    Route::get('overview', [PlatformController::class, 'overview'])->name('overview');
+    Route::get('centers', [PlatformController::class, 'centers'])->name('centers');
+    Route::get('centers/{id}', [PlatformController::class, 'center'])->whereNumber('id')->name('center');
+});
+
+Route::prefix('v1/centers')->name('api.v1.crm.')->middleware(['auth:sanctum', RequireActiveApiUser::class, RequirePanel::class.':'.Panel::Crm->value])->group(function (): void {
     Route::get('/', [CenterController::class, 'index'])->name('centers.index');
 
     Route::prefix('{center}')->where(['center' => '[0-9]+'])->middleware(UseEducationCenter::class)->group(function (): void {

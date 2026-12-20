@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Admin\PlatformContract;
+use App\Services\Admin\PlatformService;
 use App\Services\Auth\AuthContract;
 use App\Services\Auth\AuthService;
 use App\Services\Crm\BranchContract;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ScheduleContract::class, ScheduleService::class);
         $this->app->bind(LeadContract::class, LeadService::class);
         $this->app->bind(StudentContract::class, StudentService::class);
+        $this->app->bind(PlatformContract::class, PlatformService::class);
         $this->app->bind(AuthContract::class, AuthService::class);
         $this->app->bind(CompanyContract::class, CompanyService::class);
         $this->app->bind(CenterAccessContract::class, CenterAccessService::class);
